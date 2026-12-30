@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0"><i class="bi bi-collection me-2"></i>Inventory</h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-success btn-sm" href="{{ url_for('admin.export_inventory') }}">
+      <i class="bi bi-download me-1"></i>Export CSV
+    </a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('admin.book_new') }}">
+      <i class="bi bi-plus-lg me-1"></i>Add book
+    </a>
+  </div>
+</div>
+
+<form class="mb-3" method="get">
+  <div class="input-group" style="max-width: 420px;">
+    <input class="form-control" name="q" value="{{ q }}" placeholder="Search title, author, ISBN">
+    <button class="btn btn-outline-primary">Search</button>
+  </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>ISBN</th><th>Title</th><th>Author</th><th>Genre</th>
+          <th>Copies</th><th>Free</th><th>In queue</th><th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for book in books %}
+        <tr>
+          <td class="small font-monospace">{{ book.isbn }}</td>
+          <td>
+            <a href="{{ url_for('books.detail', book_id=book.id) }}">{{ book.title }}</a>
+          </td>
+          <td class="small">{{ book.author }}</td>
+          <td class="small">{{ book.genre }}</td>
+          <td>{{ book.total_copies }}</td>
+          <td>
+            <span class="badge {{ 'text-bg-success' if book.available_copies else 'text-bg-danger' }}">
+              {{ book.available_copies }}
+            </span>
+          </td>
+          <td>{{ book.pending_reservations }}</td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-outline-primary btn-sm" href="{{ url_for('admin.book_edit', book_id=book.id) }}">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <form method="post" action="{{ url_for('admin.add_copy', book_id=book.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="count" value="1">
+              <button class="btn btn-outline-success btn-sm" title="Add one copy">
+                <i class="bi bi-plus-lg"></i>
+              </button>
+            </form>
+            <form method="post" action="{{ url_for('admin.book_delete', book_id=book.id) }}" class="d-inline"
+                  onsubmit="return confirm('Delete {{ book.title }} and its copies?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No books found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local database & secrets
+elibrary.db
+.env
+
+# Generated barcodes / QR codes
+library/static/generated/
+
+# Editors
+.vscode/
+.idea/

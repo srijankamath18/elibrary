@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}{{ heading }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <h1 class="h3 mb-3">{{ heading }}</h1>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <form method="post" novalidate>
+          {{ form.hidden_tag() }}
+
+          {% if form.errors %}
+          <div class="alert alert-danger">
+            <div class="fw-semibold mb-1">Please fix the following:</div>
+            <ul class="mb-0 ps-3">
+              {% for field, errors in form.errors.items() %}
+                {% for e in errors %}<li>{{ field }}: {{ e }}</li>{% endfor %}
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+
+          <div class="row">
+            <div class="col-md-4 mb-3">
+              {{ form.isbn.label(class="form-label") }}
+              <div class="input-group">
+                {{ form.isbn(class="form-control" + (" is-invalid" if form.isbn.errors else "")) }}
+                <button class="btn btn-outline-secondary" type="button" id="isbn_lookup"
+                        title="Fetch title, author and more from Google Books">
+                  <i class="bi bi-cloud-arrow-down"></i> Auto-fill
+                </button>
+              </div>
+              <div class="form-text" id="isbn_status">Optional: pull book details from Google Books.</div>
+              {% for e in form.isbn.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-8 mb-3">
+              {{ form.title.label(class="form-label") }}
+              {{ form.title(class="form-control" + (" is-invalid" if form.title.errors else "")) }}
+              {% for e in form.title.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              {{ form.author.label(class="form-label") }}
+              {{ form.author(class="form-control" + (" is-invalid" if form.author.errors else "")) }}
+              {% for e in form.author.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6 mb-3">
+              {{ form.publisher.label(class="form-label") }}
+              {{ form.publisher(class="form-control") }}
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-4 mb-3">
+              {{ form.genre.label(class="form-label") }}
+              {{ form.genre(class="form-select" + (" is-invalid" if form.genre.errors else "")) }}
+              {% for e in form.genre.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-4 mb-3">
+              {{ form.language.label(class="form-label") }}
+              {{ form.language(class="form-control") }}
+            </div>
+            <div class="col-md-4 mb-3">
+              {{ form.year.label(class="form-label") }}
+              {{ form.year(class="form-control") }}
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-4 mb-3">
+              {{ form.pages.label(class="form-label") }}
+              {{ form.pages(class="form-control") }}
+            </div>
+            <div class="col-md-4 mb-3">
+              {{ form.extra_copies.label(class="form-label") }}
+              {{ form.extra_copies(class="form-control" + (" is-invalid" if form.extra_copies.errors else "")) }}
+              {% for e in form.extra_copies.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+              <div class="form-text">
+                {% if book %}Existing copies: {{ book.total_copies }} — this adds new barcodes.{% endif %}
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            {{ form.description.label(class="form-label") }}
+            {{ form.description(class="form-control", rows=4) }}
+          </div>
+
+          <div class="d-flex gap-2">
+            {{ form.submit(class="btn btn-primary") }}
+            <a class="btn btn-outline-secondary" href="{{ url_for('admin.book_list') }}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('isbn_lookup').addEventListener('click', async function () {
+    const isbn = document.querySelector('[name="isbn"]').value.trim();
+    const status = document.getElementById('isbn_status');
+    if (!isbn) { status.textContent = 'Enter an ISBN first.'; return; }
+    status.textContent = 'Looking up ISBN…';
+    try {
+      const url = '/admin/books/isbn-lookup/' + encodeURIComponent(isbn);
+      const response = await fetch(url);
+      const data = await response.json();
+      if (!response.ok) { status.textContent = data.error || 'Lookup failed.'; return; }
+      const set = (name, value) => {
+        const el = document.querySelector('[name="' + name + '"]');
+        if (el && value != null && value !== '') el.value = value;
+      };
+      set('isbn', data.isbn);
+      set('title', data.title);
+      set('author', data.author);
+      set('publisher', data.publisher);
+      set('year', data.year);
+      set('pages', data.pages);
+      set('description', data.description);
+      set('genre', data.genre);
+      status.textContent = 'Details loaded from Google Books — review before saving.';
+    } catch (err) {
+      status.textContent = 'Lookup failed (check your internet connection).';
+    }
+  });
+</script>
+{% endblock %}

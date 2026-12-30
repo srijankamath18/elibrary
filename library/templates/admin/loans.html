@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}Issue / Return{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3"><i class="bi bi-arrow-left-right me-2"></i>Issue &amp; return</h1>
+
+{# ---------------- issue form ---------------- #}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white fw-semibold"><i class="bi bi-box-arrow-up-right me-1"></i>Issue a book</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('admin.issue') }}" class="row g-2">
+      {{ form.hidden_tag() }}
+      <div class="col-md-4">
+        {{ form.member_email.label(class="form-label small text-muted") }}
+        {{ form.member_email(class="form-control", placeholder="member@example.com") }}
+      </div>
+      <div class="col-md-4">
+        {{ form.barcode.label(class="form-label small text-muted") }}
+        {{ form.barcode(class="form-control font-monospace", placeholder="9788126551200-01") }}
+        <div class="form-text">Scan or type the copy barcode (see Inventory → Copies).</div>
+      </div>
+      <div class="col-md-2">
+        {{ form.due_days.label(class="form-label small text-muted") }}
+        {{ form.due_days(class="form-control", type="number") }}
+      </div>
+      <div class="col-md-2 d-grid align-self-end">
+        {{ form.submit(class="btn btn-primary") }}
+      </div>
+    </form>
+  </div>
+</div>
+
+{# ---------------- filters ---------------- #}
+<div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+  {% for key, label in [("active", "Active"), ("overdue", "Overdue"), ("returned", "Returned"), ("all", "All")] %}
+  <a class="btn btn-sm {{ 'btn-primary' if status == key else 'btn-outline-primary' }}"
+     href="{{ url_for('admin.loan_list', status=key) }}">{{ label }}</a>
+  {% endfor %}
+  <form class="ms-auto d-flex" method="get">
+    <input type="hidden" name="status" value="{{ status }}">
+    <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Search member">
+    <button class="btn btn-outline-secondary btn-sm ms-1">Go</button>
+  </form>
+</div>
+
+{# ---------------- loans table ---------------- #}
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Member</th><th>Book</th><th>Barcode</th><th>Issued</th><th>Due</th>
+          <th>Status</th><th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for loan in loans %}
+        <tr>
+          <td>
+            <div class="small fw-semibold">{{ loan.member.name }}</div>
+            <div class="small text-muted">{{ loan.member.email }}</div>
+          </td>
+          <td class="small">{{ loan.title }}</td>
+          <td class="small font-monospace">{{ loan.copy.barcode }}</td>
+          <td class="small">{{ loan.issued_at|dateonly }}</td>
+          <td class="small">{{ loan.due_at|dateonly }}</td>
+          <td>
+            {% if loan.status == "returned" %}
+              <span class="badge text-bg-secondary">Returned</span>
+              {% if loan.fine_amount > 0 %}<div class="small text-danger">₹{{ "%.2f"|format(loan.fine_amount) }}</div>{% endif %}
+            {% elif loan.status == "overdue" %}
+              <span class="badge text-bg-danger">Overdue {{ loan.days_overdue }}d</span>
+            {% else %}
+              <span class="badge text-bg-success">{{ loan.days_left }}d left</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            {% if not loan.returned_at %}
+            <form method="post" action="{{ url_for('admin.return_book', loan_id=loan.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-success btn-sm"><i class="bi bi-arrow-return-left me-1"></i>Return</button>
+            </form>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No loans in this view.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

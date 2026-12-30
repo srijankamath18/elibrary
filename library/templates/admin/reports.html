@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Reports{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0"><i class="bi bi-graph-up me-2"></i>Reports</h1>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-success btn-sm" href="{{ url_for('admin.export_overdue') }}">
+      <i class="bi bi-download me-1"></i>Overdue CSV
+    </a>
+    <a class="btn btn-outline-success btn-sm" href="{{ url_for('admin.export_fines') }}">
+      <i class="bi bi-download me-1"></i>Fines CSV
+    </a>
+    <a class="btn btn-outline-success btn-sm" href="{{ url_for('admin.export_inventory') }}">
+      <i class="bi bi-download me-1"></i>Inventory CSV
+    </a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card stat-card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="value text-primary">{{ issued_this_month }}</div>
+        <div class="text-muted small">Issued this month</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="value text-success">{{ returned_this_month }}</div>
+        <div class="text-muted small">Returned this month</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="value text-danger">{{ overdue|length }}</div>
+        <div class="text-muted small">Currently overdue</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="value text-warning">₹{{ "%.2f"|format(total_fines_due) }}</div>
+        <div class="text-muted small">Unpaid fines (₹{{ "%.2f"|format(total_fines_paid) }} collected)</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Top 10 most borrowed titles</div>
+      <div class="card-body"><canvas id="topChart" height="220"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Issues by genre</div>
+      <div class="card-body"><canvas id="genreChart" height="220"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">Overdue books</div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light">
+            <tr><th>Member</th><th>Book</th><th>Due</th><th>Days</th><th class="text-end">Fine</th></tr>
+          </thead>
+          <tbody>
+            {% for loan in overdue %}
+            <tr>
+              <td class="small">{{ loan.member.name }}</td>
+              <td class="small">{{ loan.title }}</td>
+              <td class="small">{{ loan.due_at|dateonly }}</td>
+              <td><span class="badge text-bg-danger">{{ loan.days_overdue }}</span></td>
+              <td class="text-end text-danger">₹{{ "%.2f"|format(loan.days_overdue * 5) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-4">Nothing overdue.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">Members with pending fines</div>
+      <ul class="list-group list-group-flush">
+        {% for m in fine_rows %}
+        <li class="list-group-item d-flex justify-content-between">
+          <div>
+            <div class="small fw-semibold">{{ m.name }}</div>
+            <div class="small text-muted">{{ m.member_card_no }} · {{ m.email }}</div>
+          </div>
+          <span class="text-danger fw-semibold">₹{{ "%.2f"|format(m.fine_due) }}</span>
+        </li>
+        {% else %}
+        <li class="list-group-item text-muted small">All dues cleared. 🎉</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  const topBooks = {{ top_books | tojson }};
+  new Chart(document.getElementById('topChart'), {
+    type: 'bar',
+    data: {
+      labels: topBooks.map(t => t[0]),
+      datasets: [{ label: 'Issues', data: topBooks.map(t => t[1]), backgroundColor: '#0d6efd' }]
+    },
+    options: {
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+
+  const genres = {{ genre_rows | tojson }};
+  new Chart(document.getElementById('genreChart'), {
+    type: 'pie',
+    data: {
+      labels: genres.map(g => g[0] || 'Uncategorised'),
+      datasets: [{ data: genres.map(g => g[1]) }]
+    },
+    options: { plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } } } }
+  });
+</script>
+{% endblock %}

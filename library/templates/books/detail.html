@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% from "_macros.html" import cover %}
+
+{% block title %}{{ book.title }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{{ url_for('books.catalogue') }}">Catalogue</a></li>
+    <li class="breadcrumb-item active">{{ book.title }}</li>
+  </ol>
+</nav>
+
+<div class="row g-4">
+  {# ---------------- left column: cover ---------------- #}
+  <div class="col-md-4 col-lg-3">
+    <div class="card border-0 shadow-sm p-2">
+      {{ cover(book) }}
+    </div>
+    {% if current_user.is_authenticated and not current_user.is_staff %}
+      {% if book.is_available %}
+      <div class="alert alert-success mt-3 mb-0 small">
+        <i class="bi bi-check-circle me-1"></i>
+        {{ book.available_copies }} cop{{ 'y is' if book.available_copies == 1 else 'ies are' }}
+        free — collect it at the counter.
+      </div>
+      {% else %}
+      <form method="post" action="{{ url_for('member.reserve', book_id=book.id) }}" class="mt-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-warning w-100 fw-semibold" type="submit">
+          <i class="bi bi-bookmark-plus me-1"></i>Join reservation queue
+        </button>
+        <div class="form-text">
+          {{ book.pending_reservations }} member(s) waiting · you'll get an e-mail when a copy is free.
+        </div>
+      </form>
+      {% endif %}
+    {% elif not current_user.is_authenticated %}
+      <a class="btn btn-outline-primary w-100 mt-3" href="{{ url_for('auth.login') }}">
+        <i class="bi bi-box-arrow-in-right me-1"></i>Log in to reserve
+      </a>
+    {% endif %}
+  </div>
+
+  {# ---------------- right column: details ---------------- #}
+  <div class="col-md-8 col-lg-9">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+          <div>
+            <h1 class="h3 mb-1">{{ book.title }}</h1>
+            <p class="text-muted mb-0">
+              {{ book.author }}
+              {% if book.publisher %}· {{ book.publisher }}{% endif %}
+              {% if book.year %}· {{ book.year }}{% endif %}
+            </p>
+          </div>
+          <div class="text-end">
+            {% if book.is_available %}
+              <span class="badge text-bg-success fs-6">Available</span>
+            {% else %}
+              <span class="badge text-bg-danger fs-6">All copies issued</span>
+            {% endif %}
+            <div class="small text-muted mt-1">{{ book.available_copies }}/{{ book.total_copies }} free</div>
+            {% if book.rating_count %}
+            <div class="small text-warning mt-1">
+              <i class="bi bi-star-fill"></i> {{ book.average_rating }} ({{ book.rating_count }} review{{ 's' if book.rating_count != 1 else '' }})
+            </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <hr>
+
+        <div class="row small mb-3">
+          <div class="col-sm-3 text-muted">ISBN</div><div class="col-sm-9">{{ book.isbn }}</div>
+          <div class="col-sm-3 text-muted">Genre</div><div class="col-sm-9">{{ book.genre }}</div>
+          <div class="col-sm-3 text-muted">Language</div><div class="col-sm-9">{{ book.language or "English" }}</div>
+          <div class="col-sm-3 text-muted">Pages</div><div class="col-sm-9">{{ book.pages or "—" }}</div>
+          <div class="col-sm-3 text-muted">In queue</div><div class="col-sm-9">{{ book.pending_reservations }} member(s)</div>
+        </div>
+
+        {% if book.description %}
+        <p class="mb-0">{{ book.description }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    {# ---------------- copies ---------------- #}
+    <div class="card border-0 shadow-sm mt-4">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-upc-scan me-1"></i>Copies
+      </div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Barcode</th>
+              {% if current_user.is_authenticated and current_user.is_staff %}
+              <th>Print</th>
+              {% endif %}
+              <th>Status</th>
+              <th>Condition</th>
+              {% if current_user.is_authenticated and current_user.is_staff %}
+              <th class="text-end">Actions</th>
+              {% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for copy in copies %}
+            <tr>
+              <td class="font-monospace small">{{ copy.barcode }}</td>
+              {% if current_user.is_authenticated and current_user.is_staff %}
+              <td>
+                <a href="{{ url_for('admin.copy_label', copy_id=copy.id) }}" title="Print label">
+                  <img src="{{ copy.barcode_image }}" alt="barcode" height="32">
+                </a>
+              </td>
+              {% endif %}
+              <td><span class="badge badge-{{ copy.status }}">{{ copy.status|status_label }}</span></td>
+              <td class="small">{{ copy.condition }}</td>
+              {% if current_user.is_authenticated and current_user.is_staff %}
+              <td class="text-end">
+                <form method="post" action="{{ url_for('admin.copy_status', copy_id=copy.id) }}" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  {% if copy.status == "available" %}
+                  <input type="hidden" name="status" value="lost">
+                  <button class="btn btn-outline-secondary btn-sm">Mark lost</button>
+                  {% elif copy.status == "lost" %}
+                  <input type="hidden" name="status" value="available">
+                  <button class="btn btn-outline-success btn-sm">Restore</button>
+                  {% endif %}
+                </form>
+              </td>
+              {% endif %}
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-muted">No physical copies registered yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {# ---------------- reviews ---------------- #}
+    <div class="card border-0 shadow-sm mt-4">
+      <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-star me-1"></i>Reader reviews</span>
+        {% if book.rating_count %}
+        <span class="small text-warning">
+          <i class="bi bi-star-fill"></i> {{ book.average_rating }} / 5
+          <span class="text-muted">({{ book.rating_count }})</span>
+        </span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        {% if review_form and not current_user.is_staff %}
+        <form method="post" action="{{ url_for('books.post_review', book_id=book.id) }}" class="mb-4">
+          {{ review_form.hidden_tag() }}
+          <div class="row g-2 align-items-end">
+            <div class="col-sm-4">
+              {{ review_form.rating.label(class="form-label small text-muted") }}
+              {{ review_form.rating(class="form-select form-select-sm") }}
+            </div>
+            <div class="col-sm-6">
+              {{ review_form.comment.label(class="form-label small text-muted") }}
+              {{ review_form.comment(class="form-control form-control-sm",
+                                     placeholder="What did you think of this book?") }}
+              {% if my_review %}<div class="form-text">Your existing review will be updated.</div>{% endif %}
+            </div>
+            <div class="col-sm-2 d-grid">
+              {{ review_form.submit(class="btn btn-primary btn-sm") }}
+            </div>
+          </div>
+        </form>
+        {% elif not current_user.is_authenticated %}
+        <p class="small text-muted mb-0">
+          <a href="{{ url_for('auth.login') }}">Log in</a> to rate and review this book.
+        </p>
+        {% endif %}
+
+        {% for review in reviews %}
+        <div class="border-top py-3 {% if loop.first %}border-top-0{% endif %}">
+          <div class="d-flex justify-content-between">
+            <div>
+              <strong class="small">{{ review.user.name }}</strong>
+              {% if not review.user.is_staff %}<span class="badge text-bg-light small">member</span>{% endif %}
+            </div>
+            <div class="small text-warning">
+              {% for s in review.stars %}
+                <i class="bi bi-star{{ '-fill' if s <= review.rating else '' }}"></i>
+              {% endfor %}
+            </div>
+          </div>
+          {% if review.comment %}<p class="small mb-1 mt-1">{{ review.comment }}</p>{% endif %}
+          <div class="small text-muted" style="font-size:.75rem">{{ review.created_at|dateonly }}</div>
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0">No reviews yet — be the first!</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

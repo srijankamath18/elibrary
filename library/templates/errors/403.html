@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Access denied{% endblock %}
+
+{% block content %}
+<div class="text-center py-5">
+  <div class="display-1 text-muted">403</div>
+  <h1 class="h3">Staff only</h1>
+  <p class="text-muted">You need librarian or administrator rights to open this page.</p>
+  <a class="btn btn-primary" href="{{ url_for('books.index') }}">Back to home</a>
+</div>
+{% endblock %}

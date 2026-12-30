@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}My loans{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Hello, {{ current_user.name }}</h1>
+  <span class="text-muted small">Member card {{ current_user.member_card_no }}</span>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="card stat-card border-0 shadow-sm h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="icon bg-primary-subtle text-primary"><i class="bi bi-journal-bookmark"></i></div>
+        <div><div class="value">{{ active|length }}</div><div class="text-muted small">Books with you</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card stat-card border-0 shadow-sm h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="icon bg-warning-subtle text-warning"><i class="bi bi-hourglass-split"></i></div>
+        <div>
+          <div class="value">{{ reservations|selectattr("status", "equalto", "pending")|list|length }}</div>
+          <div class="text-muted small">In queues</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card stat-card border-0 shadow-sm h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="icon bg-danger-subtle text-danger"><i class="bi bi-cash-coin"></i></div>
+        <div>
+          <div class="value {% if current_user.fine_due > 0 %}text-danger{% endif %}">
+            ₹{{ "%.2f"|format(current_user.fine_due) }}
+          </div>
+          <div class="text-muted small">Fine due</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card stat-card border-0 shadow-sm h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="icon bg-success-subtle text-success"><i class="bi bi-award"></i></div>
+        <div><div class="value">{{ current_user.loans.count() }}</div><div class="text-muted small">Lifetime loans</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ---------------- active loans ---------------- #}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white fw-semibold"><i class="bi bi-journal-check me-1"></i>Books with you</div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Book</th><th>Issued</th><th>Due</th><th>Status</th><th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for loan in active %}
+        <tr>
+          <td>
+            <a href="{{ url_for('books.detail', book_id=loan.copy.book.id) }}">{{ loan.title }}</a>
+            <div class="small text-muted font-monospace">{{ loan.copy.barcode }}</div>
+          </td>
+          <td class="small">{{ loan.issued_at|dateonly }}</td>
+          <td class="small">{{ loan.due_at|dateonly }}</td>
+          <td>
+            {% if loan.is_overdue %}
+              <span class="badge text-bg-danger">Overdue {{ loan.days_overdue }}d</span>
+            {% else %}
+              <span class="badge text-bg-success">{{ loan.days_left }} day(s) left</span>
+            {% endif %}
+            {% if loan.renewals %}<div class="small text-muted">renewed {{ loan.renewals }}×</div>{% endif %}
+          </td>
+          <td class="text-end">
+            <form method="post" action="{{ url_for('member.renew', loan_id=loan.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-primary btn-sm" {% if loan.is_overdue %}disabled{% endif %}>
+                <i class="bi bi-arrow-repeat me-1"></i>Renew
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-muted text-center py-4">
+          Nothing borrowed yet. <a href="{{ url_for('books.catalogue') }}">Browse the catalogue</a>.
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# ---------------- reservations ---------------- #}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white fw-semibold"><i class="bi bi-bookmark-star me-1"></i>Reservation queue</div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Book</th><th>Placed</th><th>Queue position</th><th>Status</th><th class="text-end">Action</th></tr>
+      </thead>
+      <tbody>
+        {% for res in reservations %}
+        <tr>
+          <td><a href="{{ url_for('books.detail', book_id=res.book_id) }}">{{ res.book.title }}</a></td>
+          <td class="small">{{ res.created_at|dateonly }}</td>
+          <td>{% if res.status == "pending" %}#{{ res.queue_position }}{% else %}—{% endif %}</td>
+          <td>
+            {% if res.status == "pending" %}
+              <span class="badge text-bg-warning">Waiting</span>
+            {% elif res.status == "fulfilled" %}
+              <span class="badge text-bg-success">Ready for pickup</span>
+            {% else %}
+              <span class="badge text-bg-secondary">Cancelled</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            {% if res.status == "pending" %}
+            <form method="post" action="{{ url_for('member.cancel', reservation_id=res.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-secondary btn-sm">Cancel</button>
+            </form>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-muted text-center py-4">No reservations.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# ---------------- history ---------------- #}
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white fw-semibold"><i class="bi bi-clock-history me-1"></i>Recent history</div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Book</th><th>Issued</th><th>Returned</th><th class="text-end">Fine</th></tr>
+      </thead>
+      <tbody>
+        {% for loan in history %}
+        <tr>
+          <td>{{ loan.title }}</td>
+          <td class="small">{{ loan.issued_at|dateonly }}</td>
+          <td class="small">{{ loan.returned_at|dateonly }}</td>
+          <td class="text-end">
+            {% if loan.fine_amount > 0 %}
+              <span class="text-danger">₹{{ "%.2f"|format(loan.fine_amount) }}</span>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-muted text-center py-4">No completed loans yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

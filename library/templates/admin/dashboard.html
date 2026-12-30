@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Staff dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0"><i class="bi bi-speedometer2 me-2"></i>Library dashboard</h1>
+  <form method="post" action="{{ url_for('admin.reminders') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-envelope-paper me-1"></i>Send due/overdue e-mails
+    </button>
+  </form>
+</div>
+
+<div class="row g-3 mb-4">
+  {% set cards = [
+      ("Members", stats.members, "bi-people", "bg-primary-subtle", "text-primary"),
+      ("Titles", stats.titles, "bi-collection", "bg-secondary-subtle", "text-secondary"),
+      ("Copies", stats.copies, "bi-journal-bookmark", "bg-info-subtle", "text-info"),
+      ("Issued now", stats.issued, "bi-box-arrow-up-right", "bg-warning-subtle", "text-warning"),
+      ("Overdue", stats.overdue, "bi-exclamation-triangle", "bg-danger-subtle", "text-danger"),
+      ("In queues", stats.reservations, "bi-bookmark-star", "bg-success-subtle", "text-success"),
+      ("Fines due", "₹%.2f"|format(stats.fines_due), "bi-cash-coin", "bg-danger-subtle", "text-danger"),
+      ("Fines collected", "₹%.2f"|format(stats.fines_paid), "bi-piggy-bank", "bg-success-subtle", "text-success"),
+  ] %}
+  {% for label, value, icon, bg, fg in cards %}
+  <div class="col-6 col-md-3 col-xl-2">
+    <div class="card stat-card border-0 shadow-sm h-100">
+      <div class="card-body py-3">
+        <div class="icon {{ bg }} {{ fg }} mb-2"><i class="bi {{ icon }}"></i></div>
+        <div class="value">{{ value }}</div>
+        <div class="text-muted small">{{ label }}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Issues vs returns (last 6 months)</div>
+      <div class="card-body"><canvas id="flowChart" height="140"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Issues by genre</div>
+      <div class="card-body"><canvas id="genreChart" height="190"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold d-flex justify-content-between">
+        <span><i class="bi bi-exclamation-circle text-danger me-1"></i>Overdue now</span>
+        <a class="small" href="{{ url_for('admin.loan_list', status='overdue') }}">view all</a>
+      </div>
+      <ul class="list-group list-group-flush">
+        {% for loan in overdue_loans %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <div>
+            <div class="small fw-semibold">{{ loan.title }}</div>
+            <div class="small text-muted">{{ loan.member.name }} · due {{ loan.due_at|dateonly }}</div>
+          </div>
+          <span class="badge text-bg-danger">{{ loan.days_overdue }}d</span>
+        </li>
+        {% else %}
+        <li class="list-group-item text-muted small">Nothing overdue. 🎉</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold"><i class="bi bi-fire me-1"></i>Most borrowed</div>
+      <ul class="list-group list-group-flush">
+        {% for title, count in chart_popular %}
+        <li class="list-group-item d-flex justify-content-between">
+          <span class="small">{{ title }}</span><span class="badge text-bg-primary">{{ count }}</span>
+        </li>
+        {% else %}
+        <li class="list-group-item text-muted small">No loans recorded yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="col-lg-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold"><i class="bi bi-activity me-1"></i>Activity log</div>
+      <ul class="list-group list-group-flush">
+        {% for entry in activity %}
+        <li class="list-group-item">
+          <div class="small"><strong>{{ entry.action }}</strong> — {{ entry.detail or "—" }}</div>
+          <div class="text-muted" style="font-size:.72rem">{{ entry.created_at|datetimefmt }}</div>
+        </li>
+        {% else %}
+        <li class="list-group-item text-muted small">No activity yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  const labels = {{ chart_labels | tojson }};
+  new Chart(document.getElementById('flowChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Issued', data: {{ chart_issued | tojson }},
+          borderColor: '#0d6efd', backgroundColor: 'rgba(13,110,253,.15)', fill: true, tension: .3 },
+        { label: 'Returned', data: {{ chart_returned | tojson }},
+          borderColor: '#198754', backgroundColor: 'rgba(25,135,84,.12)', fill: true, tension: .3 }
+      ]
+    },
+    options: { plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+
+  const genreData = {{ chart_genres | tojson }};
+  new Chart(document.getElementById('genreChart'), {
+    type: 'doughnut',
+    data: {
+      labels: genreData.map(g => g[0] || 'Uncategorised'),
+      datasets: [{ data: genreData.map(g => g[1]) }]
+    },
+    options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } }
+  });
+</script>
+{% endblock %}

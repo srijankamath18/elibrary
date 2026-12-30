@@ -1,0 +1,82 @@
+/* E-Library custom styles on top of Bootstrap 5 */
+
+:root {
+  --cover-fg: #fff;
+}
+
+body {
+  background-color: #f6f8fb;
+}
+
+.navbar-brand { letter-spacing: .3px; }
+
+/* ---------- Book cover (generated from the title, no images needed) ---------- */
+.book-cover {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: .35rem .7rem .7rem .35rem;
+  display: flex;
+  align-items: flex-end;
+  padding: .85rem;
+  color: var(--cover-fg);
+  box-shadow: inset -8px 0 12px -10px rgba(0,0,0,.55), 0 4px 10px rgba(0,0,0,.12);
+  overflow: hidden;
+}
+.book-cover::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 8px;
+  background: rgba(0,0,0,.22);
+}
+.book-cover .cover-title {
+  font-weight: 600;
+  font-size: .95rem;
+  line-height: 1.25;
+  text-shadow: 0 1px 3px rgba(0,0,0,.45);
+}
+.book-cover .cover-author {
+  font-size: .75rem;
+  opacity: .9;
+}
+
+.card-book .card-body { min-height: 108px; }
+
+/* ---------- Status pills ---------- */
+.badge-available { background-color: #198754; }
+.badge-issued    { background-color: #dc3545; }
+.badge-hold      { background-color: #fd7e14; }
+.badge-lost      { background-color: #6c757d; }
+.badge-overdue   { background-color: #dc3545; }
+
+/* ---------- Stat cards on the dashboards ---------- */
+.stat-card .icon {
+  font-size: 1.9rem;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: .75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.stat-card .value { font-size: 1.75rem; font-weight: 700; line-height: 1.1; }
+
+/* ---------- Membership card ---------- */
+.member-card {
+  background: linear-gradient(135deg, #0d6efd 0%, #4338ca 55%, #1e1b4b 100%);
+  color: #fff;
+  border-radius: 1rem;
+  box-shadow: 0 12px 30px rgba(13, 110, 253, .28);
+}
+.member-card .qr {
+  background: #fff;
+  border-radius: .5rem;
+  padding: .4rem;
+}
+
+/* ---------- Print label for shelf barcodes ---------- */
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; left: 0; top: 0; }
+}

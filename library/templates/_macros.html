@@ -1,0 +1,18 @@
+{# Reusable visual pieces #}
+
+{% macro cover(book, link=true) %}
+  <div class="book-cover" style="background: linear-gradient(150deg, hsl({{ book.cover_hue }},62%,38%), hsl({{ (book.cover_hue + 40) % 360 }},58%,24%));">
+    <div>
+      <div class="cover-title">{{ book.title }}</div>
+      <div class="cover-author">{{ book.author }}</div>
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro status_pill(book) %}
+  {% if book.is_available %}
+    <span class="badge text-bg-success">Available</span>
+  {% else %}
+    <span class="badge text-bg-danger">All issued</span>
+  {% endif %}
+{% endmacro %}

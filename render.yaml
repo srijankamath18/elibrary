@@ -1,0 +1,13 @@
+# Deploy on Render: https://dashboard.render.com -> New -> Blueprint -> select this repo
+services:
+  - type: web
+    name: elibrary
+    runtime: docker
+    plan: free
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: MAIL_SUPPRESS_SEND
+        value: "1"
+      - key: PYTHONIOENCODING
+        value: "utf-8"
